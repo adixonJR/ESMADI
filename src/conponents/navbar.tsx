@@ -20,6 +20,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import supabase from "../lib/supabase.js";
 import { alternarSilencio, useSilenciado } from "../lib/Sonido.js";
+import onOffSound from "../assets/OnOff.mp3";
 
 // Espacio entre el borde de arriba y el contenido del navbar.
 // Mientras más bajo el número, más arriba queda. Si el celular ya reserva
@@ -86,6 +87,35 @@ function Navbar() {
     titulo = "Chispa";
     volverA = "/juegos/chispa";
   }
+
+  const reproducirOnOff = () => {
+    const audio = new Audio(onOffSound);
+    audio.play().catch((e) => console.warn("No se pudo reproducir el audio:", e));
+  };
+
+  const handleSonido = () => {
+    if (silenciado) {
+      // Al activar: primero se quita el silencio y luego suena
+      alternarSilencio();
+      reproducirOnOff();
+    } else {
+      // Al silenciar: primero suena y luego se silencia
+      reproducirOnOff();
+      alternarSilencio();
+    }
+  };
+
+  const handleVibracion = () => {
+    // Vibra tanto al activar como al desactivar (si el celular lo permite)
+    navigator.vibrate?.(200);
+    if (!silenciado) reproducirOnOff();
+    setVibracion(!vibracion);
+  };
+
+  const handleNotificaciones = () => {
+    if (!silenciado) reproducirOnOff();
+    setNotificaciones(!notificaciones);
+  };
 
   const handleCerrarSesion = async () => {
     setCerrandoSesion(true);
@@ -194,7 +224,7 @@ function Navbar() {
           </div>
 
           <button
-            onClick={alternarSilencio}
+            onClick={handleSonido}
             className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center active:scale-90 transition"
             aria-label={sound ? "Silenciar la app" : "Activar el sonido"}
           >
@@ -245,7 +275,7 @@ function Navbar() {
             </span>
 
             <button
-              onClick={alternarSilencio}
+              onClick={handleSonido}
               className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
             >
               <span className="flex items-center gap-2">
@@ -256,7 +286,7 @@ function Navbar() {
             </button>
 
             <button
-              onClick={() => setVibracion(!vibracion)}
+              onClick={handleVibracion}
               className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
             >
               <span className="flex items-center gap-2">
@@ -267,7 +297,7 @@ function Navbar() {
             </button>
 
             <button
-              onClick={() => setNotificaciones(!notificaciones)}
+              onClick={handleNotificaciones}
               className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
             >
               <span className="flex items-center gap-2">

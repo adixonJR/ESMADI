@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Mail, Lock, LogIn } from "lucide-react";
 import supabase from "../lib/supabase.js";
 import errorSound from "../assets/error.mp3";
+import openLoginSound from "../assets/OpenLoguin.mp3";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -32,6 +33,29 @@ function Login() {
     }, 1000);
   };
 
+  const reproducirInicio = () => {
+    // Suena completo, aunque la app ya haya cambiado de pantalla
+    const audio = new Audio(openLoginSound);
+    audio.play().catch((e) => console.warn("No se pudo reproducir el audio:", e));
+  };
+
+  const abrirDespacio = () => {
+    // Dos "puertas" que cubren la pantalla y se separan lentamente.
+    // Van directo en el body para que sigan aunque cambie la pantalla.
+    (["left", "right"] as const).forEach((lado) => {
+      const puerta = document.createElement("div");
+      puerta.style.cssText = `position:fixed;top:0;bottom:0;${lado}:0;width:50.5%;z-index:9999;background:linear-gradient(180deg,#1a0f2e,#2a1240,#1a0f2e);`;
+      document.body.appendChild(puerta);
+
+      const destino = lado === "left" ? "-100%" : "100%";
+      const animacion = puerta.animate(
+        [{ transform: "translateX(0)" }, { transform: `translateX(${destino})` }],
+        { duration: 2500, delay: 300, easing: "ease-in-out", fill: "forwards" }
+      );
+      animacion.onfinish = () => puerta.remove();
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -57,6 +81,8 @@ function Login() {
       return;
     }
 
+    reproducirInicio();
+    abrirDespacio();
     navigate("/");
   };
 

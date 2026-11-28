@@ -38,6 +38,9 @@ jobs:
       - name: Sincronizar Capacitor
         run: npx cap sync android
 
+      - name: Generar iconos
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor "#1a0f2e" --iconBackgroundColorDark "#1a0f2e"
+
       - name: Dar permisos a Gradle
         run: chmod +x android/gradlew
 
