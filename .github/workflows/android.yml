@@ -30,19 +30,23 @@ jobs:
         run: npm install
 
       - name: Compilar React
-        run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$VITE_SUPABASE_URL" || { echo "Falta VITE_SUPABASE_URL"; exit 1; }
+          test -n "$VITE_SUPABASE_ANON_KEY" || { echo "Falta VITE_SUPABASE_ANON_KEY"; exit 1; }
+          npm run build
 
       - name: Sincronizar Capacitor
         run: npx cap sync android
 
       - name: Generar iconos
-        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor "#1a0f2e" --iconBackgroundColorDark "#1a0f2e"
+        run: |
+          ls -l src/assets/logo.png
+          npx --yes @capacitor/assets generate --android --assetPath src/assets --iconBackgroundColor "#1a0f2e" --iconBackgroundColorDark "#1a0f2e" --splashBackgroundColor "#1a0f2e" --splashBackgroundColorDark "#1a0f2e"
 
-      - name: Dar permisos a Gradle
-        run: chmod +x android/gradlew
+      - run: chmod +x android/gradlew
 
       - name: Generar APK
         run: |
