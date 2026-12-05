@@ -608,7 +608,7 @@ function Inicio() {
     },
     {
       emoji: "🎂",
-      titulo: "Cumpleaños de Esmeralda",
+      titulo: "Cumpleaños de Princesita Bonita",
       fechaTexto: "7 Febrero",
       dias: diasHastaProximo(2, 7),
     },
