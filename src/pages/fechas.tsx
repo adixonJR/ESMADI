@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { LocalNotifications } from "@capacitor/local-notifications";
+import { pedirPermisoNotificaciones } from "../utils/notificaciones";
+
 import {
   Heart,
   Cake,
@@ -105,34 +106,16 @@ const eventos: {
 export default function Fechas() {
   const navigate = useNavigate();
 
-  // Envía una notificación local de prueba, para confirmar que las
-  // notificaciones funcionan y avisar que ya pueden descargar/probar la app.
+  // Usa la función de utils/notificaciones.ts
   const enviarNotificacionDePrueba = async () => {
     try {
-      const permiso = await LocalNotifications.requestPermissions();
-
-      if (permiso.display !== "granted") {
-        alert("Necesito permiso de notificaciones para enviarte el mensaje 💌");
-        return;
-      }
-
-      console.log("Intentando programar notificación...");
-
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: Date.now(),
-            title: "¡Descarga la app! 💕",
-            body: "Ya puedes probar la app, toca aquí para abrirla.",
-            schedule: { at: new Date(Date.now() + 2000) }, // llega en 2 segundos
-          },
-        ],
-      });
-
-      console.log("Notificación programada con éxito");
+      await pedirPermisoNotificaciones();
     } catch (error) {
       console.error("Error al enviar la notificación:", error);
-      alert("No se pudo enviar la notificación. Revisa la consola para más detalles.");
+      alert(
+        "No se pudo enviar la notificación: " +
+          (error instanceof Error ? error.message : String(error))
+      );
     }
   };
 
@@ -216,19 +199,20 @@ export default function Fechas() {
       </div>
 
       {/* BOTÓN DE PRUEBA DE NOTIFICACIÓN */}
-      <button
-        onClick={enviarNotificacionDePrueba}
-        style={{ animationDelay: "80ms" }}
-        className="notificacion-boton w-full mb-10 bg-gradient-to-r from-pink-500 to-fuchsia-600 rounded-3xl p-5 shadow-lg flex items-center justify-between"
-      >
-        <div className="text-left">
-          <h2 className="text-[17px] font-bold tracking-tight">Probar notificación</h2>
-          <p className="text-white/80 text-[14px] mt-1">
-            Toca para enviarte un mensaje de prueba
-          </p>
-        </div>
-        <Send size={24} strokeWidth={2} className="text-white/90 shrink-0" />
-      </button>
+     <button
+      type="button"
+      onClick={enviarNotificacionDePrueba}
+      style={{ animationDelay: "80ms" }}
+      className="notificacion-boton w-full mb-10 bg-gradient-to-r from-pink-500 to-fuchsia-600 text-white rounded-3xl p-5 shadow-lg flex items-center justify-between gap-4 active:scale-[0.98] transition-transform"
+    >
+      <div className="text-left">
+        <h2 className="text-[17px] font-bold tracking-tight">Probar notificación</h2>
+        <p className="text-white/80 text-[14px] mt-1">
+          Toca para enviarte un mensaje de prueba
+        </p>
+      </div>
+      <Send size={24} strokeWidth={2} className="text-white/90 shrink-0" />
+    </button>
 
       <div className="space-y-5 mb-12">
         {eventos.map((evento, index) => (

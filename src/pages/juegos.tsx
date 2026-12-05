@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Flame, Brain, Target, HeartHandshake, ChevronRight } from "lucide-react";
+import { Flame, Brain, Target, HeartHandshake, Heart, Star } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 /* Ajusta la ruta o la extensión si tu archivo es distinto (.wav, .ogg, etc.) */
 import openGameSound from "../assets/OpenGame.mp3";
@@ -24,7 +24,6 @@ interface Juego {
   to: string | null;
   nombre: string;
   descripcion: string;
-  etiquetas: string[];
   icon: LucideIcon;
   color: string;
   disponible: boolean;
@@ -36,8 +35,7 @@ const juegos: Juego[] = [
     key: "chispa",
     to: "/juegos/chispa",
     nombre: "Chispa",
-    descripcion: "Cartas y retos para subir la temperatura, a su ritmo.",
-    etiquetas: ["Cartas", "Retos", "Para dos"],
+    descripcion: "Preguntas que\nencienden conversaciones",
     icon: Flame,
     color: "from-[#EC4899] to-[#FB923C]",
     disponible: true,
@@ -48,7 +46,6 @@ const juegos: Juego[] = [
     to: null,
     nombre: "Memoria",
     descripcion: "Encuentra las parejas y demuestra tu memoria.",
-    etiquetas: [],
     icon: Brain,
     color: "from-[#D946EF] to-[#EC4899]",
     disponible: false,
@@ -59,7 +56,6 @@ const juegos: Juego[] = [
     to: null,
     nombre: "Retos",
     descripcion: "Completa retos divertidos juntos.",
-    etiquetas: [],
     icon: Target,
     color: "from-[#FACC15] to-[#FB923C]",
     disponible: false,
@@ -70,7 +66,6 @@ const juegos: Juego[] = [
     to: null,
     nombre: "Quiz de Pareja",
     descripcion: "Descubre qué tanto conocen sus gustos.",
-    etiquetas: [],
     icon: HeartHandshake,
     color: "from-[#8B5CF6] to-[#D946EF]",
     disponible: false,
@@ -103,6 +98,148 @@ function IconoJuego({
         strokeWidth={2.1}
       />
     </div>
+  );
+}
+
+/* Dibujo de las cartas con brillo (SVG, no necesita imágenes) */
+function ArteCartas() {
+  return (
+    <svg
+      viewBox="600 90 630 700"
+      aria-hidden="true"
+      className="pointer-events-none absolute right-0 top-1/2 w-[52%] max-w-[250px] -translate-y-1/2"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <defs>
+        <linearGradient id="chispa-carta" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#E0528C" />
+          <stop offset="1" stopColor="#8E1F5C" />
+        </linearGradient>
+        <linearGradient id="chispa-aro" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FF8A6B" />
+          <stop offset="0.5" stopColor="#FFD0A0" />
+          <stop offset="1" stopColor="#FF6F9F" />
+        </linearGradient>
+        <radialGradient id="chispa-halo">
+          <stop offset="0" stopColor="#FF5C93" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#FF5C93" stopOpacity="0" />
+        </radialGradient>
+        <filter id="chispa-brillo" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="9" result="difuso" />
+          <feMerge>
+            <feMergeNode in="difuso" />
+            <feMergeNode in="difuso" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      <ellipse cx="915" cy="440" rx="320" ry="330" fill="url(#chispa-halo)" />
+
+      {/* Parte trasera del aro */}
+      <path
+        d="M640 395 C 665 305, 880 340, 1020 420 S 1200 570, 1165 630"
+        stroke="url(#chispa-aro)"
+        strokeWidth="5"
+        opacity="0.7"
+        filter="url(#chispa-brillo)"
+      />
+
+      {/* Carta de atrás */}
+      <rect
+        x="860" y="230" width="290" height="440" rx="42"
+        transform="rotate(16 1005 450)"
+        fill="url(#chispa-carta)"
+        stroke="#FF9FC0"
+        strokeWidth="7"
+        filter="url(#chispa-brillo)"
+      />
+
+      {/* Destello */}
+      <path
+        d="M1043 373 Q 1042 440 1085 458 Q 1030 462 1008 515 Q 1010 455 975 438 Q 1022 425 1043 373 Z"
+        stroke="#FFC59A"
+        strokeWidth="7"
+        filter="url(#chispa-brillo)"
+      />
+
+      {/* Carta del frente */}
+      <rect
+        x="695" y="185" width="300" height="445" rx="42"
+        transform="rotate(-10 845 408)"
+        fill="url(#chispa-carta)"
+        stroke="#FFB3CC"
+        strokeWidth="7"
+        filter="url(#chispa-brillo)"
+      />
+      <path
+        d="M850 466 C 800 430, 760 400, 765 372 C 770 330, 820 325, 838 362 C 855 318, 912 322, 912 372 C 912 405, 880 430, 850 466 Z"
+        stroke="#FFD3DF"
+        strokeWidth="9"
+        filter="url(#chispa-brillo)"
+      />
+
+      {/* Parte delantera del aro */}
+      <path
+        d="M640 395 C 610 470, 760 550, 920 590 S 1135 635, 1165 630"
+        stroke="url(#chispa-aro)"
+        strokeWidth="6"
+        filter="url(#chispa-brillo)"
+      />
+      <path
+        d="M800 670 C 900 760, 1120 770, 1165 700"
+        stroke="url(#chispa-aro)"
+        strokeWidth="3"
+        opacity="0.55"
+        filter="url(#chispa-brillo)"
+      />
+
+      {/* Chispitas */}
+      <g fill="#FFC9A8" filter="url(#chispa-brillo)">
+        <circle cx="1047" cy="175" r="5" />
+        <circle cx="1132" cy="165" r="4" />
+        <circle cx="768" cy="602" r="7" />
+        <circle cx="1045" cy="642" r="5" />
+        <circle cx="1195" cy="468" r="4" />
+        <circle cx="655" cy="550" r="3" />
+      </g>
+    </svg>
+  );
+}
+
+/* Tarjeta grande del juego recomendado */
+function TarjetaDestacada({ juego }: { juego: Juego }) {
+  return (
+    <>
+      <ArteCartas />
+
+      <div className="relative flex flex-col items-start">
+        <span className="flex items-center gap-1 rounded-full bg-gradient-to-r from-[#FDB462] to-[#E9827A] px-2.5 py-1 text-[11px] font-semibold leading-none text-white">
+          <Star size={11} className="fill-white" />
+          Recomendado
+        </span>
+
+        <h3 className="mt-3.5 text-[40px] font-extrabold leading-none tracking-tight">
+          {juego.nombre}
+        </h3>
+
+        <Heart
+          size={22}
+          strokeWidth={2.2}
+          className="mt-2.5 text-[#FF6FA5] drop-shadow-[0_0_6px_rgba(255,111,165,0.8)]"
+        />
+
+        <p className="mt-2.5 whitespace-pre-line text-[14px] leading-snug text-white/90">
+          {juego.descripcion}
+        </p>
+
+        <span className="mt-5 flex h-12 w-[56%] max-w-[210px] items-center justify-center rounded-2xl bg-gradient-to-tr from-[#C0337F] to-[#F0638F] text-[16px] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_22px_-10px_rgba(0,0,0,0.7)]">
+          Jugar ahora
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -167,47 +304,10 @@ function Juegos() {
 
             <div className="space-y-3">
               {disponibles.map((juego, index) => {
-                const contenido = (
-                  <>
-                    {/* Tinte suave de fondo */}
-                    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(236,72,153,0.16),transparent_60%)]" />
-
-                    <div className="relative flex items-center gap-4">
-                      <IconoJuego icon={juego.icon} color={juego.color} tamano={60} />
-                      <div className="min-w-0">
-                        <h3 className="text-[22px] font-bold tracking-tight leading-tight">
-                          {juego.nombre}
-                        </h3>
-                        <p className="mt-0.5 text-[14px] leading-snug text-[#B8B5C9]">
-                          {juego.descripcion}
-                        </p>
-                      </div>
-                    </div>
-
-                    {juego.etiquetas.length > 0 && (
-                      <div className="relative mt-4 flex flex-wrap gap-1.5">
-                        {juego.etiquetas.map((e) => (
-                          <span
-                            key={e}
-                            className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-medium text-white/70"
-                          >
-                            {e}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div
-                      className={`relative mt-5 flex items-center justify-center gap-1 rounded-2xl bg-gradient-to-r ${juego.color} py-3.5 text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]`}
-                    >
-                      Jugar
-                      <ChevronRight size={18} strokeWidth={2.4} />
-                    </div>
-                  </>
-                );
+                const contenido = <TarjetaDestacada juego={juego} />;
 
                 const clases =
-                  "relative block overflow-hidden rounded-[28px] border border-white/10 bg-[#2A1847] p-5 shadow-[0_20px_40px_-24px_rgba(0,0,0,0.7)]";
+                  "relative block overflow-hidden rounded-[28px] border border-pink-300/30 bg-[linear-gradient(135deg,#BE2466_0%,#8F1B53_40%,#6A1744_70%,#45143F_100%)] p-5 shadow-[0_20px_40px_-22px_rgba(236,72,153,0.55)]";
 
                 return juego.to ? (
                   <Link

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { createClient } from "@supabase/supabase-js";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import {
-  Settings,
   Grid3x3,
   Bookmark,
   Users,
@@ -62,6 +61,16 @@ const NOMBRE_POR_DEFECTO: Record<PersonaId, { usuario: string; nombre: string }>
 const EMAIL_A_PERSONA_ID: Record<string, PersonaId> = {
   "julcaadixon25@gmail.com": 1,
   "esmeraldajanampa07@gmail.com": 2,
+};
+
+// ---------- Fondo de toda la pantalla ----------
+const COLOR_FONDO = "#160e2b";
+const ESTILO_FONDO = {
+  backgroundColor: COLOR_FONDO,
+  backgroundImage:
+    "radial-gradient(520px 380px at 0% 0%, rgba(168, 85, 247, 0.28), transparent 70%), " +
+    "radial-gradient(460px 420px at 100% 340px, rgba(236, 72, 153, 0.16), transparent 70%)",
+  backgroundRepeat: "no-repeat",
 };
 
 // ---------- Pestañas del perfil ----------
@@ -133,6 +142,20 @@ function Perfil() {
   const [subiendoPortada, setSubiendoPortada] = useState(false);
   const [menuFoto, setMenuFoto] = useState(false);
   const inputPortadaRef = useRef<HTMLInputElement>(null);
+
+  // ---------- Pinta tambien el body para que no queden bordes de otro color ----------
+  useEffect(() => {
+    const { margin, backgroundColor } = document.body.style;
+    const fondoHtml = document.documentElement.style.backgroundColor;
+    document.body.style.margin = "0";
+    document.body.style.backgroundColor = COLOR_FONDO;
+    document.documentElement.style.backgroundColor = COLOR_FONDO;
+    return () => {
+      document.body.style.margin = margin;
+      document.body.style.backgroundColor = backgroundColor;
+      document.documentElement.style.backgroundColor = fondoHtml;
+    };
+  }, []);
 
   // ---------- Resuelve la persona a partir de la cuenta autenticada ----------
   useEffect(() => {
@@ -247,6 +270,7 @@ function Perfil() {
   function alternarVista() {
     if (!personaId) return;
     setTab("grilla");
+    setMenuFoto(false);
     setVistaId(vistaId === personaId ? (personaId === 1 ? 2 : 1) : personaId);
   }
 
@@ -341,7 +365,10 @@ function Perfil() {
 
   if (errorAuth) {
     return (
-      <section className="min-h-screen bg-[#241539] flex items-center justify-center px-6">
+      <section
+        style={ESTILO_FONDO}
+        className="w-full min-h-[100dvh] flex items-center justify-center px-6"
+      >
         <p className="text-gray-400 text-sm text-center">{errorAuth}</p>
       </section>
     );
@@ -349,7 +376,7 @@ function Perfil() {
 
   if (cargando || !perfil || !personaId || !vistaId) {
     return (
-      <section className="min-h-screen bg-[#241539] flex items-center justify-center">
+      <section style={ESTILO_FONDO} className="w-full min-h-[100dvh] flex items-center justify-center">
         <p className="text-gray-400 text-sm">Cargando...</p>
       </section>
     );
@@ -364,162 +391,158 @@ function Perfil() {
   ] as const;
 
   const textoVacio: Record<TabId, string> = {
-    grilla: esMio ? "Todavia no hay fotos. Toca + para subir la primera." : "Todavia no hay fotos",
+    grilla: esMio
+      ? "Todavia no hay fotos. Toca la cámara para subir la primera."
+      : "Todavia no hay fotos",
     guardados: "No hay favoritos todavia",
     juntos: "Las fotos de los dos apareceran aqui",
   };
 
   return (
-    <section className="relative min-h-screen bg-[#241539] overflow-hidden">
-      <div className="max-w-md sm:max-w-xl md:max-w-3xl mx-auto pb-28">
-        {/* ---------- Portada (foto larga) ---------- */}
-        <div className="relative h-40 md:h-52 overflow-hidden bg-gradient-to-r from-[#3b1d6e] via-fuchsia-500 to-orange-400">
-          {perfil.portada_url && (
-            <img
-              src={perfil.portada_url}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover"
-            />
-          )}
-          <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#1b1033]/40 via-transparent to-[#241539]/75" />
-
-          {esMio && (
-            <>
-              <input
-                ref={inputPortadaRef}
-                type="file"
-                accept="image/*"
-                onChange={cambiarPortada}
-                className="hidden"
-              />
-
-              <button
-                className="absolute top-2.5 right-2.5 z-10 w-11 h-11 flex items-center justify-center rounded-[14px] bg-[#1b1033]/55 backdrop-blur-md text-white active:scale-95 transition"
-                title="Ajustes"
-              >
-                <Settings size={24} />
-              </button>
-
-              {menuFoto && (
-                <button
-                  aria-label="Cerrar menú"
-                  onClick={() => setMenuFoto(false)}
-                  className="absolute inset-0 z-10 cursor-default"
+    <section style={ESTILO_FONDO} className="relative w-full min-h-[100dvh] overflow-hidden">
+      <div className="max-w-md sm:max-w-xl md:max-w-3xl mx-auto pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+112px)]">
+        {/* ---------- Portada ---------- */}
+        <div className="px-4">
+          <div className="relative">
+            <div className="relative aspect-[16/9] md:aspect-auto md:h-72 overflow-hidden rounded-3xl bg-gradient-to-r from-[#3b1d6e] via-fuchsia-500 to-orange-400">
+              {perfil.portada_url && (
+                <img
+                  src={perfil.portada_url}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover"
                 />
               )}
+            </div>
 
-              {menuFoto && (
-                <div className="absolute bottom-16 right-3 z-20 w-48 overflow-hidden rounded-2xl bg-[#2c1a47]/95 backdrop-blur-md border border-[#47356b] shadow-xl">
+            {esMio && (
+              <>
+                <input
+                  ref={inputPortadaRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={cambiarPortada}
+                  className="hidden"
+                />
+
+                {menuFoto && (
                   <button
-                    onClick={() => {
-                      setMenuFoto(false);
-                      setMostrarSubir(true);
-                    }}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-sm text-white hover:bg-white/10 active:bg-white/10 transition"
-                  >
-                    <ImagePlus size={18} />
-                    Subir foto
-                  </button>
-                  <button
-                    onClick={() => {
-                      setMenuFoto(false);
-                      inputPortadaRef.current?.click();
-                    }}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-sm text-white border-t border-white/10 hover:bg-white/10 active:bg-white/10 transition"
-                  >
-                    <ImageIcon size={18} />
-                    Cambiar portada
-                  </button>
-                </div>
-              )}
-
-              <button
-                onClick={() => setMenuFoto((v) => !v)}
-                disabled={subiendoPortada}
-                className="absolute bottom-3 right-3 z-20 w-10 h-10 flex items-center justify-center rounded-full bg-[#1b1033]/55 backdrop-blur-md text-white active:scale-95 transition disabled:opacity-50"
-                title="Fotos"
-              >
-                <Camera size={20} />
-              </button>
-            </>
-          )}
-        </div>
-
-        <div className="px-4 sm:px-6">
-          {/* ---------- Avatar + estadisticas ---------- */}
-          <div className="relative z-10 -mt-8 flex items-end gap-[18px]">
-            <div className="shrink-0 w-24 h-24 rounded-full p-[3px] bg-gradient-to-br from-fuchsia-500 to-pink-500">
-              <div className="w-full h-full rounded-full border-[3px] border-[#241539] bg-[#241539] overflow-hidden">
-                {perfil.avatar_url ? (
-                  <img
-                    src={perfil.avatar_url}
-                    alt={perfil.nombre}
-                    className="w-full h-full object-cover"
+                    aria-label="Cerrar menú"
+                    onClick={() => setMenuFoto(false)}
+                    className="fixed inset-0 z-[15] cursor-default"
                   />
-                ) : (
-                  <div className="w-full h-full bg-white/10 flex items-center justify-center">
-                    <User size={34} className="text-white/40" />
+                )}
+
+                <button
+                  onClick={() => setMenuFoto((v) => !v)}
+                  disabled={subiendoPortada}
+                  aria-label="Fotos"
+                  title="Fotos"
+                  className="absolute top-3 right-3 z-20 w-11 h-11 flex items-center justify-center rounded-full bg-fuchsia-900/50 border-2 border-pink-300/60 backdrop-blur-md text-white shadow-lg shadow-fuchsia-500/30 active:scale-95 transition disabled:opacity-50"
+                >
+                  <Camera size={21} />
+                </button>
+
+                {menuFoto && (
+                  <div className="absolute top-16 right-3 z-20 w-48 overflow-hidden rounded-2xl bg-[#2c1a47]/95 backdrop-blur-md border border-[#47356b] shadow-xl">
+                    <button
+                      onClick={() => {
+                        setMenuFoto(false);
+                        setMostrarSubir(true);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-white hover:bg-white/10 active:bg-white/10 transition"
+                    >
+                      <ImagePlus size={18} />
+                      Subir foto
+                    </button>
+                    <button
+                      onClick={() => {
+                        setMenuFoto(false);
+                        inputPortadaRef.current?.click();
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-white border-t border-white/10 hover:bg-white/10 active:bg-white/10 transition"
+                    >
+                      <ImageIcon size={18} />
+                      Cambiar portada
+                    </button>
                   </div>
                 )}
-              </div>
-            </div>
-
-            <div className="flex-1 flex items-center justify-around">
-              {stats.map((s) => (
-                <button
-                  key={s.tab}
-                  onClick={() => setTab(s.tab)}
-                  className="px-1 py-1.5 text-center active:scale-95 transition"
-                >
-                  <span className="block text-2xl font-semibold text-white leading-tight">
-                    {s.n}
-                  </span>
-                  <span
-                    className={`block text-sm ${tab === s.tab ? "text-pink-500" : "text-gray-400"}`}
-                  >
-                    {s.label}
-                  </span>
-                </button>
-              ))}
-            </div>
+              </>
+            )}
           </div>
+        </div>
 
+        {/* ---------- Foto de perfil grande, encima de la portada ---------- */}
+        <div className="relative z-10 -mt-[72px] ml-7 w-36 h-36 md:w-44 md:h-44 rounded-full p-1 bg-gradient-to-br from-pink-400 via-pink-500 to-fuchsia-500 shadow-lg shadow-pink-500/30">
+          <div className="w-full h-full rounded-full bg-[#160e2b] overflow-hidden">
+            {perfil.avatar_url ? (
+              <img
+                src={perfil.avatar_url}
+                alt={perfil.nombre}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full bg-white/10 flex items-center justify-center">
+                <User size={52} className="text-white/40" />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="px-4">
           {/* ---------- Nombre, bio y sitio ---------- */}
-          <div className="mt-4">
-            <p className="text-white font-semibold text-lg">{perfil.nombre}</p>
-            {perfil.bio && <p className="text-gray-300 text-base leading-snug mt-0.5">{perfil.bio}</p>}
+          <div className="mt-4 px-1">
+            <p className="text-white font-semibold text-xl leading-tight">{perfil.nombre}</p>
+            {perfil.bio && <p className="text-gray-300 text-[15px] leading-relaxed mt-1">{perfil.bio}</p>}
             {perfil.sitio && (
               <a
                 href={`https://${perfil.sitio.replace(/^https?:\/\//, "")}`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-pink-400 text-sm hover:underline"
+                className="inline-block mt-1 text-pink-400 text-sm hover:underline"
               >
                 {perfil.sitio}
               </a>
             )}
           </div>
 
+          {/* ---------- Estadisticas ---------- */}
+          <div className="grid grid-cols-3 mt-5 py-3 rounded-2xl bg-white/5 border border-white/10 divide-x divide-white/10">
+            {stats.map((s) => (
+              <button
+                key={s.tab}
+                onClick={() => setTab(s.tab)}
+                className="px-1 text-center active:scale-95 transition"
+              >
+                <span className="block text-xl font-semibold text-white leading-tight">{s.n}</span>
+                <span
+                  className={`block mt-0.5 text-[13px] ${tab === s.tab ? "text-pink-500" : "text-gray-400"}`}
+                >
+                  {s.label}
+                </span>
+              </button>
+            ))}
+          </div>
+
           {/* ---------- Botones: editar perfil / cambiar de perfil ---------- */}
-          <div className="flex gap-2.5 mt-[18px]">
+          <div className="flex gap-3 mt-4">
             {esMio && (
               <button
                 onClick={() => setMostrarEditar(true)}
-                className="flex-1 h-[46px] rounded-2xl bg-[#352257] active:bg-[#47356b] transition text-[15px] font-semibold text-white"
+                className="flex-1 h-12 px-3 rounded-2xl bg-[#352257] active:bg-[#47356b] transition text-sm font-semibold text-white"
               >
                 Editar perfil
               </button>
             )}
             <button
               onClick={alternarVista}
-              className="flex-1 h-[46px] rounded-2xl bg-gradient-to-r from-fuchsia-500 to-pink-500 active:opacity-90 transition text-[15px] font-semibold text-white"
+              className="flex-[1.5] whitespace-nowrap h-12 px-2 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-pink-500 active:opacity-90 transition text-sm font-semibold text-white"
             >
               {esMio ? `Ver perfil de ${NOMBRE_POR_DEFECTO[otroId].nombre}` : "Volver a mi perfil"}
             </button>
           </div>
 
           {/* ---------- Tabs ---------- */}
-          <div className="relative mt-[22px] flex border-b border-[#47356b]">
+          <div className="relative mt-5 flex border-b border-[#47356b]">
             {TABS.map((t) => {
               const Icono = t.icon;
               return (
@@ -527,11 +550,11 @@ function Perfil() {
                   key={t.id}
                   onClick={() => setTab(t.id)}
                   aria-label={t.label}
-                  className={`flex-1 h-[54px] flex items-center justify-center transition ${
+                  className={`flex-1 h-12 flex items-center justify-center transition ${
                     tab === t.id ? "text-white" : "text-gray-400"
                   }`}
                 >
-                  <Icono size={26} />
+                  <Icono size={24} />
                 </button>
               );
             })}
@@ -542,16 +565,16 @@ function Perfil() {
           </div>
 
           {/* ---------- Grilla de fotos ---------- */}
-          <div className="grid grid-cols-3 gap-1 mt-2">
+          <div className="grid grid-cols-3 gap-1.5 mt-3">
             {fotosMostradas.length === 0 ? (
-              <div className="col-span-3 text-center text-gray-400 text-sm py-12">
+              <div className="col-span-3 text-center text-gray-400 text-sm leading-relaxed px-8 py-14">
                 {textoVacio[tab]}
               </div>
             ) : (
               fotosMostradas.map((foto) => (
                 <div
                   key={foto.id}
-                  className="relative aspect-square bg-white/10 overflow-hidden"
+                  className="relative aspect-square rounded-xl bg-white/10 overflow-hidden"
                 >
                   {foto.imagen_url ? (
                     <button
