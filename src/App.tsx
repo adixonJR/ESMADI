@@ -29,7 +29,7 @@ import { MusicaProvider, useMusica } from "./conponents/MusicaContext.js";
 
 //////////////////// NOTIFICACIONES //////////////////////
 
-import { pedirPermisoNotificaciones } from "./utils/notificaciones";
+import { escucharCartas } from "./utils/notificaciones.js";
 
 //////////////////// FECHAS //////////////////////
 
@@ -83,10 +83,10 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, sessionChecked]);
 
-  // Solicita permiso para enviar notificaciones
+  // Pide permiso y escucha cartas nuevas cuando hay sesión iniciada
   useEffect(() => {
-    pedirPermisoNotificaciones();
-  }, []);
+    if (session) escucharCartas();
+  }, [session]);
 
   // Solo navega cuando la animación de carga terminó Y ya sabemos si hay sesión.
   useEffect(() => {
@@ -165,6 +165,7 @@ function AppContent() {
 
 function App() {
   return (
+    
     <BrowserRouter>
       <MusicaProvider>
         <AppContent />

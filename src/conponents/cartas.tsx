@@ -16,6 +16,7 @@ import {
   CornerDownRight,
 } from "lucide-react";
 import supabase from "../lib/supabase.js";
+import { escucharCartas } from "../utils/notificaciones.js";
 
 interface Carta {
   id: string;
@@ -326,7 +327,10 @@ function NodoRespuesta({
             onToggle={(emoji) => onToggleReaccion(respuesta.id, emoji)}
           />
           <button
-            onClick={() => setRespondiendo((v) => !v)}
+            onClick={() => {
+              setAutor(usuarioActual);
+              setRespondiendo((v) => !v);
+            }}
             className="flex items-center gap-1 text-xs text-gray-400 hover:text-pink-300 transition"
           >
             <CornerDownRight size={14} />
@@ -407,7 +411,9 @@ function Cartas() {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [usuarioActual] = useState(AUTORES[0]);
+  const [usuarioActual, setUsuarioActual] = useState(
+    () => localStorage.getItem("usuario") ?? AUTORES[0]
+  );
   const [mostrarForm, setMostrarForm] = useState(false);
   const [titulo, setTitulo] = useState("");
   const [contenido, setContenido] = useState("");
@@ -418,6 +424,16 @@ function Cartas() {
   const [textoRespuesta, setTextoRespuesta] = useState("");
   const [imagenRespuesta, setImagenRespuesta] = useState<File | null>(null);
   const [enviandoRespuesta, setEnviandoRespuesta] = useState(false);
+
+  // Guarda quién usa este teléfono
+  useEffect(() => {
+    localStorage.setItem("usuario", usuarioActual);
+  }, [usuarioActual]);
+
+  // Activa las notificaciones de cartas y respuestas nuevas
+  useEffect(() => {
+    escucharCartas();
+  }, []);
 
   const cargarTodo = async () => {
     setCargando(true);
@@ -627,6 +643,24 @@ function Cartas() {
           </div>
         )}
 
+        {/* Quién usa este teléfono */}
+        <div className="flex justify-center items-center gap-2 text-sm">
+          <span className="text-gray-400">Soy:</span>
+          {AUTORES.map((nombre) => (
+            <button
+              key={nombre}
+              type="button"
+              onClick={() => setUsuarioActual(nombre)}
+              className={`px-3 py-1 rounded-full font-semibold transition ${
+                usuarioActual === nombre
+                  ? "bg-purple-500 text-white"
+                  : "bg-white/10 text-gray-300"
+              }`}
+            >
+              {nombre}
+            </button>
+          ))}
+        </div>
 
         {/* Filtros por autor */}
         <div className="flex justify-center gap-2 flex-wrap">
