@@ -22,6 +22,7 @@ import Comidas from "./conponents/Comidas";
 import PeliculasSeries from "./conponents/PeliculasSeries";
 import Figura from "./conponents/Figura";
 import Reproductor from "./conponents/Reproductor.js";
+import RetrocesoSeguro from "./conponents/RetrocesoSeguro";
 
 //////////////////// MUSICA //////////////////////
 
@@ -89,15 +90,16 @@ function AppContent() {
   }, [session]);
 
   // Solo navega cuando la animación de carga terminó Y ya sabemos si hay sesión.
+  // "replace" evita ensuciar el historial al retroceder.
   useEffect(() => {
     if (loading || !sessionChecked) return;
 
     const enLogin = location.pathname.toLowerCase() === "/login";
 
     if (session && enLogin) {
-      navigate("/");
+      navigate("/", { replace: true });
     } else if (!session && !enLogin) {
-      navigate("/Login");
+      navigate("/Login", { replace: true });
     }
   }, [loading, sessionChecked, session, location.pathname, navigate]);
 
@@ -120,7 +122,8 @@ function AppContent() {
   );
 
   return (
-    <div className="min-h-screen bg-[#1a0f2e] text-white">
+    <div className="min-h-dvh bg-[#1B1033] text-white">
+      <RetrocesoSeguro />
       {!ocultarNavbar && <Navbar />}
 
       <main
@@ -165,7 +168,6 @@ function AppContent() {
 
 function App() {
   return (
-    
     <BrowserRouter>
       <MusicaProvider>
         <AppContent />

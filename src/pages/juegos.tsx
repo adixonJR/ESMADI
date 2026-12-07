@@ -249,7 +249,7 @@ function Juegos() {
 
   return (
      <section
-      className="juegos-root min-h-[100dvh] bg-[#1B1033] text-white px-4 sm:px-6 pt-6 sm:pt-10"
+      className="juegos-root min-h-[100dvh]  text-white px-4 sm:px-6 pt-6 sm:pt-10"
       style={{
         paddingBottom: "calc(env(safe-area-inset-bottom) + 2.5rem)",
         fontFamily:

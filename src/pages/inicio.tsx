@@ -737,10 +737,7 @@ function Inicio() {
           pointerEvents: scrolled ? "auto" : "none",
         }}
       >
-        <div className="mx-auto flex h-11 max-w-md sm:max-w-xl md:max-w-2xl items-center justify-center gap-2">
-          <Heart size={15} className="fill-pink-400 text-pink-400" />
-          <span className="text-[15px] font-semibold">Nuestro Espacio</span>
-        </div>
+       
       </div>
 
          <div className="max-w-md sm:max-w-xl md:max-w-2xl mx-auto pt-6 sm:pt-10">
