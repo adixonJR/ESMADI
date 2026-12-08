@@ -23,6 +23,7 @@ import PeliculasSeries from "./conponents/PeliculasSeries";
 import Figura from "./conponents/Figura";
 import Reproductor from "./conponents/Reproductor.js";
 import RetrocesoSeguro from "./conponents/RetrocesoSeguro";
+import EfectoNavidad from "./conponents/EfectoNavidad.js";
 
 //////////////////// MUSICA //////////////////////
 
@@ -36,6 +37,8 @@ import { escucharCartas } from "./utils/notificaciones.js";
 
 import SanValentin from "./fechas/SanValentin";
 import Aniversario from "./fechas/Aniversario";
+import ArbolDeNavidad from "./fechas/ArbolDeNavidad.js";
+import CalendarioAdviento from "./fechas/CalendarioAdviento.js";
 
 //////////////////// PAGES //////////////////////
 
@@ -124,6 +127,7 @@ function AppContent() {
   return (
     <div className="min-h-dvh bg-[#1B1033] text-white">
       <RetrocesoSeguro />
+      <EfectoNavidad />
       {!ocultarNavbar && <Navbar />}
 
       <main
@@ -152,6 +156,8 @@ function AppContent() {
           <Route path="/SanValentin" element={<SanValentin />} />
           <Route path="/Aniversario" element={<Aniversario />} />
           <Route path="/floo" element={<Floo />} />
+          <Route path="/ArbolDeNavidad" element={<ArbolDeNavidad />} />
+          <Route path="/CalendarioAdviento" element={<CalendarioAdviento />} />
           <Route path="/AgregarMomento" element={<AgregarMomento />} />
           <Route path="/Login" element={<Login />} />
           <Route path="/Comidas" element={<Comidas />} />

@@ -9,8 +9,11 @@ import {
   HeartHandshake,
   Flower2,
   CalendarHeart,
+  CalendarDays,
+  TreePine,
   Send,
   ChevronRight,
+  Lock,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -44,6 +47,7 @@ const sorpresas: {
   Icono: LucideIcon;
   color: string;
   ruta: string;
+  bloqueado?: boolean;
 }[] = [
   {
     label: "San Valentín",
@@ -63,7 +67,19 @@ const sorpresas: {
     color: "from-[#8B5CF6] to-[#D946EF]",
     ruta: "/floo",
   },
-  // ... más sorpresas aquí
+  {
+    label: "Árbol de Navidad",
+    Icono: TreePine,
+    color: "from-[#22C55E] to-[#15803D]",
+    ruta: "/ArbolDeNavidad",
+    bloqueado: true, // ← ponlo en false (o bórralo) para desbloquearlo
+  },
+  {
+    label: "Calendario de Adviento 2026",
+    Icono: CalendarDays,
+    color: "from-[#EF4444] to-[#FB923C]",
+    ruta: "/CalendarioAdviento",
+  },
 ];
 
 const eventos: {
@@ -169,6 +185,16 @@ export default function Fechas() {
         .sorpresa-card:hover .sorpresa-flecha {
           transform: translateX(3px);
         }
+        /* Sorpresa bloqueada: sin efectos de hover ni de toque */
+        .sorpresa-card.sorpresa-bloqueada {
+          cursor: not-allowed;
+        }
+        .sorpresa-card.sorpresa-bloqueada:hover,
+        .sorpresa-card.sorpresa-bloqueada:active {
+          transform: none;
+          border-color: rgba(255, 255, 255, 0.1);
+          box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        }
         .notificacion-boton {
           animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
           transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -252,24 +278,42 @@ export default function Fechas() {
       </div>
 
       <div className="space-y-5">
-        {sorpresas.map((s, i) => (
-          <button
-            key={i}
-            onClick={() => navigate(s.ruta)}
-            style={{ animationDelay: `${300 + i * 90}ms` }}
-            className="sorpresa-card w-full text-left bg-[#2A1847] rounded-3xl p-5 border border-white/10 shadow-lg flex items-center justify-between"
-          >
-            <div className="flex items-center gap-3.5">
-              <IconoTile icon={s.Icono} color={s.color} tamano={44} />
-              <h2 className="text-[17px] font-semibold tracking-tight">{s.label}</h2>
-            </div>
-            <ChevronRight
-              size={22}
-              strokeWidth={2.2}
-              className="sorpresa-flecha text-[#FB923C] shrink-0"
-            />
-          </button>
-        ))}
+        {sorpresas.map((s, i) => {
+          const bloqueado = !!s.bloqueado;
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-disabled={bloqueado}
+              onClick={() => {
+                if (!bloqueado) navigate(s.ruta);
+              }}
+              style={{ animationDelay: `${300 + i * 90}ms` }}
+              className={`sorpresa-card ${
+                bloqueado ? "sorpresa-bloqueada" : ""
+              } w-full text-left bg-[#2A1847] rounded-3xl p-5 border border-white/10 shadow-lg flex items-center justify-between`}
+            >
+              <div className={`flex items-center gap-3.5 ${bloqueado ? "opacity-50" : ""}`}>
+                <div className={bloqueado ? "grayscale" : ""}>
+                  <IconoTile icon={s.Icono} color={s.color} tamano={44} />
+                </div>
+                <div>
+                  <h2 className="text-[17px] font-semibold tracking-tight">{s.label}</h2>
+                  {bloqueado && <p className="text-[#B8B5C9] text-[13px] mt-0.5">Bloqueado</p>}
+                </div>
+              </div>
+              {bloqueado ? (
+                <Lock size={20} strokeWidth={2.2} className="text-[#B8B5C9] shrink-0" />
+              ) : (
+                <ChevronRight
+                  size={22}
+                  strokeWidth={2.2}
+                  className="sorpresa-flecha text-[#FB923C] shrink-0"
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

@@ -15,12 +15,22 @@ import {
   HelpCircle,
   LogOut,
   ChevronRight,
+  Snowflake,
+  Lightbulb,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import supabase from "../lib/supabase.js";
 import { alternarSilencio, useSilenciado } from "../lib/Sonido.js";
 import onOffSound from "../assets/OnOff.mp3";
+import {
+  alternarEfectoNavidad,
+  useEfectoNavidad,
+  LucesNavidad,
+  useModoLuces,
+  siguienteModoLuces,
+  NOMBRE_MODO_LUCES,
+} from "./EfectoNavidad";
 
 // Espacio entre el borde de arriba y el contenido del navbar.
 // Mientras más bajo el número, más arriba queda. Si el celular ya reserva
@@ -31,10 +41,29 @@ const MARGEN_SUPERIOR = "max(env(safe-area-inset-top, 0px), 6px)";
 // Alto de la fila con el menú, el título y el sonido (antes 64px).
 const ALTO_FILA = 48;
 
+/* Gorrito de Santa que se pone sobre la llama cuando el efecto navideño está activo */
+function GorroSanta() {
+  return (
+    <svg
+      viewBox="0 0 24 20"
+      aria-hidden="true"
+      className="pointer-events-none absolute left-1/2 -top-[9px] h-[13px] w-[16px] -translate-x-[35%] rotate-[14deg] drop-shadow"
+    >
+      <path d="M3 17 C4 8 10 2 18 4 C17 8 17 13 21 17 Z" fill="#EF4444" />
+      <rect x="1.5" y="14.5" width="21" height="5" rx="2.5" fill="#FFFFFF" />
+      <circle cx="19.5" cy="4" r="3.2" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
 function Navbar() {
   // Estado global: silencia TODA la app (audio y video)
   const silenciado = useSilenciado();
   const sound = !silenciado;
+
+  // Estado global: nieve + luces + música navideña
+  const efectoNavidad = useEfectoNavidad();
+  const modoLuces = useModoLuces();
 
   const [vibracion, setVibracion] = useState(true);
   const [notificaciones, setNotificaciones] = useState(true);
@@ -115,6 +144,17 @@ function Navbar() {
   const handleNotificaciones = () => {
     if (!silenciado) reproducirOnOff();
     setNotificaciones(!notificaciones);
+  };
+
+  const handleEfectoNavidad = () => {
+    // La música arranca dentro de este toque (el celular no deja reproducir audio sin un toque)
+    alternarEfectoNavidad();
+    if (!silenciado) reproducirOnOff();
+  };
+
+  const handleModoLuces = () => {
+    siguienteModoLuces();
+    if (!silenciado) reproducirOnOff();
   };
 
   const handleCerrarSesion = async () => {
@@ -216,10 +256,13 @@ function Navbar() {
               {enJuego ? titulo : "Chispa"}
             </h1>
             {(!enJuego || titulo === "Chispa") && (
-              <Flame
-                size={20}
-                className="flame-icon text-orange-400 fill-orange-500/40"
-              />
+              <span className="relative inline-flex">
+                <Flame
+                  size={20}
+                  className="flame-icon text-orange-400 fill-orange-500/40"
+                />
+                {efectoNavidad && <GorroSanta />}
+              </span>
             )}
           </div>
 
@@ -231,6 +274,9 @@ function Navbar() {
             {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
           </button>
         </div>
+
+        {/* Luces navideñas colgando del borde del navbar */}
+        {efectoNavidad && <LucesNavidad />}
       </header>
 
       {/* Overlay */}
@@ -306,6 +352,33 @@ function Navbar() {
               </span>
               <Toggle activo={notificaciones} />
             </button>
+
+            <button
+              onClick={handleEfectoNavidad}
+              className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+            >
+              <span className="flex items-center gap-2">
+                <Snowflake size={18} />
+                Efecto navideño
+              </span>
+              <Toggle activo={efectoNavidad} />
+            </button>
+
+            {efectoNavidad && (
+              <button
+                onClick={handleModoLuces}
+                className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+              >
+                <span className="flex items-center gap-2">
+                  <Lightbulb size={18} />
+                  Luces
+                </span>
+                <span className="flex items-center gap-1 text-white/50 text-xs">
+                  {NOMBRE_MODO_LUCES[modoLuces]}
+                  <ChevronRight size={16} />
+                </span>
+              </button>
+            )}
 
             <button className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white">
               <span className="flex items-center gap-2">
