@@ -17,8 +17,9 @@ import {
   ChevronRight,
   Snowflake,
   Lightbulb,
+  Music2,
 } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import supabase from "../lib/supabase.js";
 import { alternarSilencio, useSilenciado } from "../lib/Sonido.js";
@@ -30,6 +31,11 @@ import {
   useModoLuces,
   siguienteModoLuces,
   NOMBRE_MODO_LUCES,
+  elegirPista,
+  usePista,
+  elegirNieve,
+  useNieve,
+  type CantidadNieve,
 } from "./EfectoNavidad";
 
 // Espacio entre el borde de arriba y el contenido del navbar.
@@ -56,6 +62,45 @@ function GorroSanta() {
   );
 }
 
+/* Fila con botones de solo iconos para elegir una opción */
+function FilaIconos<T extends string | number>({
+  icono,
+  titulo,
+  opciones,
+  valor,
+  onElegir,
+}: {
+  icono: ReactNode;
+  titulo: string;
+  opciones: { id: T; etiqueta: string; contenido: ReactNode }[];
+  valor: T;
+  onElegir: (id: T) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 text-sm text-white">
+      <span className="flex items-center gap-2">
+        {icono}
+        {titulo}
+      </span>
+      <div className="flex gap-1">
+        {opciones.map((o) => (
+          <button
+            key={String(o.id)}
+            onClick={() => onElegir(o.id)}
+            aria-label={o.etiqueta}
+            aria-pressed={valor === o.id}
+            className={`h-9 min-w-9 px-2 rounded-lg flex items-center justify-center gap-0.5 transition active:scale-90 ${
+              valor === o.id ? "bg-pink-500 text-white" : "bg-white/10 text-white/50"
+            }`}
+          >
+            {o.contenido}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Navbar() {
   // Estado global: silencia TODA la app (audio y video)
   const silenciado = useSilenciado();
@@ -64,6 +109,8 @@ function Navbar() {
   // Estado global: nieve + luces + música navideña
   const efectoNavidad = useEfectoNavidad();
   const modoLuces = useModoLuces();
+  const pistaActual = usePista();
+  const cantidadNieve = useNieve();
 
   const [vibracion, setVibracion] = useState(true);
   const [notificaciones, setNotificaciones] = useState(true);
@@ -365,19 +412,81 @@ function Navbar() {
             </button>
 
             {efectoNavidad && (
-              <button
-                onClick={handleModoLuces}
-                className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
-              >
-                <span className="flex items-center gap-2">
-                  <Lightbulb size={18} />
-                  Luces
-                </span>
-                <span className="flex items-center gap-1 text-white/50 text-xs">
-                  {NOMBRE_MODO_LUCES[modoLuces]}
-                  <ChevronRight size={16} />
-                </span>
-              </button>
+              <>
+                <button
+                  onClick={handleModoLuces}
+                  className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+                >
+                  <span className="flex items-center gap-2">
+                    <Lightbulb size={18} />
+                    Luces
+                  </span>
+                  <span className="flex items-center gap-1 text-white/50 text-xs">
+                    {NOMBRE_MODO_LUCES[modoLuces]}
+                    <ChevronRight size={16} />
+                  </span>
+                </button>
+
+                <FilaIconos<number>
+                  icono={<Music2 size={18} />}
+                  titulo="Música"
+                  valor={pistaActual}
+                  onElegir={elegirPista}
+                  opciones={[
+                    {
+                      id: 0,
+                      etiqueta: "Música 1",
+                      contenido: (
+                        <>
+                          <Music2 size={14} />
+                          <span className="text-xs font-bold">1</span>
+                        </>
+                      ),
+                    },
+                    {
+                      id: 1,
+                      etiqueta: "Música 2",
+                      contenido: (
+                        <>
+                          <Music2 size={14} />
+                          <span className="text-xs font-bold">2</span>
+                        </>
+                      ),
+                    },
+                  ]}
+                />
+
+                <FilaIconos<CantidadNieve>
+                  icono={<Snowflake size={18} />}
+                  titulo="Nieve"
+                  valor={cantidadNieve}
+                  onElegir={elegirNieve}
+                  opciones={[
+                    { id: "poca", etiqueta: "Poca nieve", contenido: <Snowflake size={14} /> },
+                    {
+                      id: "normal",
+                      etiqueta: "Nieve normal",
+                      contenido: (
+                        <>
+                          <Snowflake size={14} />
+                          <Snowflake size={14} />
+                        </>
+                      ),
+                    },
+                    {
+                      id: "mucha",
+                      etiqueta: "Mucha nieve",
+                      contenido: (
+                        <>
+                          <Snowflake size={14} />
+                          <Snowflake size={14} />
+                          <Snowflake size={14} />
+                        </>
+                      ),
+                    },
+                  ]}
+                />
+              </>
             )}
 
             <button className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white">

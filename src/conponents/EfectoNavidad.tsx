@@ -14,6 +14,8 @@ import navidad2 from "../assets/navidad2.mp3";
 
 const CLAVE = "efecto-navidad";
 const CLAVE_LUCES = "efecto-navidad-luces";
+const CLAVE_PISTA = "efecto-navidad-pista";
+const CLAVE_NIEVE = "efecto-navidad-nieve";
 const PISTAS = [navidad1, navidad2];
 const VOLUMEN = 0.5;
 
@@ -23,6 +25,19 @@ export const NOMBRE_MODO_LUCES: Record<ModoLuces, string> = {
   parpadeo: "Parpadeo",
   secuencia: "Secuencia",
   fijas: "Fijas",
+};
+
+export type CantidadNieve = "poca" | "normal" | "mucha";
+const NIVELES: CantidadNieve[] = ["poca", "normal", "mucha"];
+
+/* Cuántas partículas dibuja cada nivel */
+const CONFIG_NIEVE: Record<
+  CantidadNieve,
+  { copos: number; bolas: number; estrellas: number; aurora: boolean }
+> = {
+  poca: { copos: 8, bolas: 12, estrellas: 8, aurora: false },
+  normal: { copos: 18, bolas: 26, estrellas: 16, aurora: false },
+  mucha: { copos: 36, bolas: 48, estrellas: 28, aurora: true },
 };
 
 function leer(clave: string): string | null {
@@ -41,11 +56,23 @@ function guardar(clave: string, valor: string) {
   }
 }
 
+/* Si nunca eligió, se decide según qué tan potente es el celular */
+function nivelInicial(): CantidadNieve {
+  const guardado = NIVELES.find((n) => n === leer(CLAVE_NIEVE));
+  if (guardado) return guardado;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const flojo =
+    (nav.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4;
+  return flojo ? "poca" : "normal";
+}
+
 const modoGuardado = leer(CLAVE_LUCES);
 let activo = leer(CLAVE) === "1";
 let modoLuces: ModoLuces = MODOS.find((m) => m === modoGuardado) ?? "parpadeo";
+let nieve: CantidadNieve = nivelInicial();
+let nieveManual = leer(CLAVE_NIEVE) !== null; /* si ya eligió, no se toca solo */
+let pista = Number(leer(CLAVE_PISTA)) === 1 ? 1 : 0;
 let mudo = false;
-let pista = 0;
 let reproductor: HTMLAudioElement | null = null;
 const oyentes = new Set<() => void>();
 
@@ -60,18 +87,14 @@ function avisar() {
   oyentes.forEach((fn) => fn());
 }
 
-/* Un solo reproductor que cambia de canción: así el celular no lo bloquea al pasar de una a otra */
+/* Un solo reproductor, en bucle con la pista elegida */
 function obtenerReproductor(): HTMLAudioElement {
   if (!reproductor) {
     const r = new Audio(PISTAS[pista]);
     r.volume = VOLUMEN;
     r.muted = mudo;
+    r.loop = true;
     r.preload = "none";
-    r.addEventListener("ended", () => {
-      pista = (pista + 1) % PISTAS.length;
-      r.src = PISTAS[pista];
-      r.play().catch(() => {});
-    });
     reproductor = r;
   }
   return reproductor;
@@ -115,6 +138,27 @@ export function siguienteModoLuces() {
   avisar();
 }
 
+/* Llamar desde un toque: cambia la canción y la reproduce al instante */
+export function elegirPista(n: number) {
+  const nueva = n === 1 ? 1 : 0;
+  if (nueva === pista) return;
+  pista = nueva;
+  guardar(CLAVE_PISTA, String(pista));
+  if (reproductor) {
+    reproductor.src = PISTAS[pista];
+    if (activo) reproductor.play().catch(() => {});
+  }
+  avisar();
+}
+
+export function elegirNieve(n: CantidadNieve) {
+  if (n === nieve) return;
+  nieve = n;
+  nieveManual = true;
+  guardar(CLAVE_NIEVE, n);
+  avisar();
+}
+
 export function useEfectoNavidad() {
   return useSyncExternalStore(
     suscribir,
@@ -129,6 +173,54 @@ export function useModoLuces(): ModoLuces {
     () => modoLuces,
     () => "parpadeo" as ModoLuces
   );
+}
+
+export function usePista(): number {
+  return useSyncExternalStore(
+    suscribir,
+    () => pista,
+    () => 0
+  );
+}
+
+export function useNieve(): CantidadNieve {
+  return useSyncExternalStore(
+    suscribir,
+    () => nieve,
+    () => "normal" as CantidadNieve
+  );
+}
+
+/* Mide los FPS unos segundos al encender el efecto; si va lento y la persona
+   no eligió nada, baja la nieve un nivel solo (sin guardarlo) */
+function useAjusteAutomatico(encendido: boolean) {
+  useEffect(() => {
+    if (!encendido || nieveManual || nieve === "poca") return;
+    let raf = 0;
+    let inicio = 0;
+    let frames = 0;
+
+    const medir = (t: number) => {
+      if (!inicio) inicio = t;
+      frames++;
+      const pasado = t - inicio;
+      if (pasado < 3000) {
+        raf = requestAnimationFrame(medir);
+        return;
+      }
+      /* >4.5 s = la pestaña estuvo oculta, no cuenta */
+      const fps = pasado > 4500 ? 60 : (frames * 1000) / pasado;
+      inicio = 0;
+      frames = 0;
+      if (fps < 40 && !nieveManual && nieve !== "poca") {
+        nieve = NIVELES[NIVELES.indexOf(nieve) - 1];
+        avisar();
+        raf = requestAnimationFrame(medir); /* vuelve a medir por si aún va lento */
+      }
+    };
+    raf = requestAnimationFrame(medir);
+    return () => cancelAnimationFrame(raf);
+  }, [encendido]);
 }
 
 /* ───────────── Datos de los visuales ───────────── */
@@ -161,7 +253,7 @@ const COPOS = Array.from({ length: 36 }, (_, i) => ({
   op: 0.6 + ((i * 7) % 5) * 0.08,
 }));
 
-/* Bolas de nieve de 3 a 14px: las grandes se ven un poco desenfocadas (efecto de profundidad) */
+/* Bolas de nieve de 3 a 14px */
 const BOLAS = Array.from({ length: 48 }, (_, i) => ({
   left: (i * 53 + 11) % 100,
   size: 3 + ((i * 7) % 12),
@@ -182,12 +274,18 @@ const ESTRELLAS = Array.from({ length: 28 }, (_, i) => ({
 
 /* ───────────── Piezas ───────────── */
 
-/* Fondo: brillos de colores y estrellitas (va como capa transparente porque las páginas pintan su propio fondo) */
-const Fondo = memo(function Fondo() {
+/* Fondo: brillos de colores y estrellitas (capa transparente porque las páginas pintan su propio fondo) */
+const Fondo = memo(function Fondo({
+  estrellas,
+  aurora,
+}: {
+  estrellas: number;
+  aurora: boolean;
+}) {
   return (
     <div className="nv-fondo" aria-hidden="true">
-      <div className="nv-aurora" />
-      {ESTRELLAS.map((s, i) => (
+      {aurora && <div className="nv-aurora" />}
+      {ESTRELLAS.slice(0, estrellas).map((s, i) => (
         <span
           key={i}
           className="nv-estrella"
@@ -287,8 +385,10 @@ function Nieve() {
   const cercaRef = useRef<HTMLDivElement>(null);
   const idChispa = useRef(0);
   const [chispas, setChispas] = useState<Chispa[]>([]);
+  const cfg = CONFIG_NIEVE[useNieve()];
 
-  /* Viento: inclinación = empuje constante, deslizar = ráfaga que se va calmando */
+  /* Viento: inclinación = empuje constante, deslizar = ráfaga que se va calmando.
+     El bucle se duerme cuando todo está en calma y despierta con un toque o inclinación. */
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -297,32 +397,10 @@ function Nieve() {
     let actual = 0;
     let escrito = 0;
     let ultimoX: number | null = null;
-    let anterior = performance.now();
+    let anterior = 0;
     let raf = 0;
 
     const limitar = (v: number, max: number) => Math.max(-max, Math.min(max, v));
-
-    const alInclinar = (e: DeviceOrientationEvent) => {
-      const g = e.gamma ?? 0;
-      inclinacion = Math.abs(g) < 4 ? 0 : (limitar(g, 30) / 30) * 70;
-    };
-    const alTocar = (e: TouchEvent) => {
-      ultimoX = e.touches[0]?.clientX ?? null;
-    };
-    const alSoltar = () => {
-      ultimoX = null;
-    };
-    const alDeslizar = (e: TouchEvent) => {
-      const x = e.touches[0]?.clientX;
-      if (x === undefined) return;
-      if (ultimoX !== null) rafaga = limitar(rafaga + (x - ultimoX) * 0.9, 100);
-      ultimoX = x;
-    };
-    const alArrastrar = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" && e.buttons === 1) {
-        rafaga = limitar(rafaga + e.movementX * 0.9, 100);
-      }
-    };
 
     const paso = (t: number) => {
       const dt = Math.min(0.05, (t - anterior) / 1000);
@@ -339,9 +417,49 @@ function Nieve() {
           cercaRef.current.style.transform = `translate3d(${actual}px,0,0) skewX(${actual * 0.02}deg)`;
         }
       }
+      /* Si ya se calmó, el bucle se duerme */
+      if (Math.abs(objetivo - actual) < 0.1 && Math.abs(rafaga) < 0.1) {
+        raf = 0;
+        return;
+      }
       raf = requestAnimationFrame(paso);
     };
-    raf = requestAnimationFrame(paso);
+
+    const despertar = () => {
+      if (raf) return;
+      anterior = performance.now();
+      raf = requestAnimationFrame(paso);
+    };
+
+    const alInclinar = (e: DeviceOrientationEvent) => {
+      const g = e.gamma ?? 0;
+      const nueva = Math.abs(g) < 4 ? 0 : (limitar(g, 30) / 30) * 70;
+      if (Math.abs(nueva - inclinacion) > 0.5) {
+        inclinacion = nueva;
+        despertar();
+      }
+    };
+    const alTocar = (e: TouchEvent) => {
+      ultimoX = e.touches[0]?.clientX ?? null;
+    };
+    const alSoltar = () => {
+      ultimoX = null;
+    };
+    const alDeslizar = (e: TouchEvent) => {
+      const x = e.touches[0]?.clientX;
+      if (x === undefined) return;
+      if (ultimoX !== null) {
+        rafaga = limitar(rafaga + (x - ultimoX) * 0.9, 100);
+        despertar();
+      }
+      ultimoX = x;
+    };
+    const alArrastrar = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.buttons === 1) {
+        rafaga = limitar(rafaga + e.movementX * 0.9, 100);
+        despertar();
+      }
+    };
 
     window.addEventListener("deviceorientation", alInclinar);
     window.addEventListener("touchstart", alTocar, { passive: true });
@@ -401,7 +519,7 @@ function Nieve() {
   return (
     <>
       <div ref={lejosRef} className="nv-viento">
-        {BOLAS.map((b, i) => (
+        {BOLAS.slice(0, cfg.bolas).map((b, i) => (
           <span
             key={i}
             className="nv-bola"
@@ -411,7 +529,6 @@ function Nieve() {
                 width: b.size,
                 height: b.size,
                 opacity: b.op,
-                filter: b.size >= 10 ? "blur(1px)" : undefined,
                 "--dx": `${b.dx}px`,
                 "--dur": `${b.dur}ms`,
                 "--delay": `-${b.delay}ms`,
@@ -422,7 +539,7 @@ function Nieve() {
       </div>
 
       <div ref={cercaRef} className="nv-viento">
-        {COPOS.map((c, i) => (
+        {COPOS.slice(0, cfg.copos).map((c, i) => (
           <span
             key={i}
             className="nv-copo"
@@ -456,17 +573,27 @@ function Nieve() {
   );
 }
 
-/* Montoncito de nieve del suelo: va creciendo mientras el efecto está activo */
+/* Montoncito de nieve del suelo: crece con scaleY (sin recalcular el layout) */
 function NieveAcumulada() {
   const [nivel, setNivel] = useState(0);
 
   useEffect(() => {
-    const t = window.setInterval(() => setNivel((n) => Math.min(1, n + 1 / SEGUNDOS_MONTON)), 1000);
+    const t = window.setInterval(() => {
+      setNivel((n) => {
+        const nuevo = Math.min(1, n + 5 / SEGUNDOS_MONTON);
+        if (nuevo >= 1) window.clearInterval(t);
+        return nuevo;
+      });
+    }, 5000);
     return () => window.clearInterval(t);
   }, []);
 
   return (
-    <div className="nv-monton" aria-hidden="true" style={{ height: `${nivel * ALTURA_MONTON}px` }}>
+    <div
+      className="nv-monton"
+      aria-hidden="true"
+      style={{ height: ALTURA_MONTON, transform: `scaleY(${nivel})` }}
+    >
       <svg viewBox="0 0 100 20" preserveAspectRatio="none">
         <defs>
           <linearGradient id="nvNieveSuelo" x1="0" y1="0" x2="0" y2="1">
@@ -546,6 +673,7 @@ const ESTILOS = `
     z-index: 40;
     pointer-events: none;
     overflow: hidden;
+    contain: strict;
   }
 
   /* Fondo */
@@ -664,12 +792,10 @@ const ESTILOS = `
   .nv-copo {
     color: #fff;
     line-height: 1;
-    text-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
   }
   .nv-bola {
     border-radius: 9999px;
     background: radial-gradient(circle at 35% 35%, #ffffff 0%, rgba(255, 255, 255, 0.85) 55%, rgba(255, 255, 255, 0.45) 100%);
-    box-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
   }
   @keyframes nvCaida {
     from { transform: translate3d(0, -30px, 0); }
@@ -700,14 +826,14 @@ const ESTILOS = `
     left: 0;
     right: 0;
     bottom: 0;
-    height: 0;
-    transition: height 1s linear;
+    transform-origin: 50% 100%;
+    transition: transform 5s linear;
+    will-change: transform;
   }
   .nv-monton svg {
     display: block;
     width: 100%;
     height: 100%;
-    filter: drop-shadow(0 -3px 8px rgba(255, 255, 255, 0.35));
   }
 
   /* Luces (cuelgan del borde del Navbar) */
@@ -814,6 +940,10 @@ const ESTILOS = `
 export default function EfectoNavidad() {
   const encendido = useEfectoNavidad();
   const silenciado = useSilenciado();
+  const cfg = CONFIG_NIEVE[useNieve()];
+
+  /* Si va lento y la persona no eligió nada, baja la nieve sola */
+  useAjusteAutomatico(encendido);
 
   /* La música respeta el botón de sonido de la app */
   useEffect(() => {
@@ -845,7 +975,7 @@ export default function EfectoNavidad() {
       <style>{ESTILOS}</style>
       {encendido && (
         <div className="nv-capa" aria-hidden="true">
-          <Fondo />
+          <Fondo estrellas={cfg.estrellas} aurora={cfg.aurora} />
           <Cielo />
           <Nieve />
           <NieveAcumulada />
