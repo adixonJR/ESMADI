@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Music,
@@ -12,16 +12,168 @@ import {
   X,
   ListMusic,
   Shuffle,
+  Clock,
 } from "lucide-react";
 import {
   useMusica,
   extraerYoutubeId,
   obtenerPortada,
+  formatearTiempo,
   type Cancion,
 } from "../conponents/MusicaContext";
 
 // Ajusta esta ruta a la que registres para <Reproductor /> en tu router
 const RUTA_REPRODUCTOR = "/reproductor";
+
+// ---------- Duración de cada canción ----------
+// Se lee con un reproductor de YouTube escondido (solo carga el video, no suena)
+// y se guarda en el celular, así cada duración se busca una sola vez.
+const CLAVE_DURACIONES = "playlist_duraciones";
+const fallidos = new Set<string>();
+
+function leerCacheDuraciones(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(CLAVE_DURACIONES);
+    const obj = raw ? JSON.parse(raw) : {};
+    return obj && typeof obj === "object" ? obj : {};
+  } catch {
+    return {};
+  }
+}
+
+function guardarCacheDuraciones(obj: Record<string, number>) {
+  try {
+    localStorage.setItem(CLAVE_DURACIONES, JSON.stringify(obj));
+  } catch {
+    /* sin almacenamiento: no pasa nada */
+  }
+}
+
+let promesaYT: Promise<any> | null = null;
+function cargarYT(): Promise<any> {
+  if (promesaYT) return promesaYT;
+  promesaYT = new Promise((resolve) => {
+    const w = window as any;
+    if (w.YT?.Player) {
+      resolve(w.YT);
+      return;
+    }
+    const previo = w.onYouTubeIframeAPIReady;
+    w.onYouTubeIframeAPIReady = () => {
+      previo?.();
+      resolve(w.YT);
+    };
+    if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(s);
+    }
+  });
+  return promesaYT;
+}
+
+function leerDuracion(player: any, id: string): Promise<number> {
+  return new Promise((resolve) => {
+    let intentos = 0;
+    try {
+      player.cueVideoById(id);
+    } catch {
+      resolve(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      intentos++;
+      let d = 0;
+      let actual = "";
+      try {
+        d = player.getDuration?.() ?? 0;
+        actual = player.getVideoData?.()?.video_id ?? "";
+      } catch {
+        /* el reproductor todavía no está listo */
+      }
+      // Se comprueba el id para no leer la duración del video anterior
+      if (d > 0 && actual === id) {
+        window.clearInterval(timer);
+        resolve(Math.round(d));
+      } else if (intentos > 40) {
+        window.clearInterval(timer);
+        resolve(0);
+      }
+    }, 150);
+  });
+}
+
+function useDuraciones(canciones: Cancion[]) {
+  const [duraciones, setDuraciones] = useState<Record<string, number>>(leerCacheDuraciones);
+  const duracionesRef = useRef(duraciones);
+  duracionesRef.current = duraciones;
+
+  const idsKey = canciones.map((c) => c.youtube_id ?? "").join(",");
+
+  useEffect(() => {
+    const faltan = Array.from(
+      new Set(canciones.map((c) => c.youtube_id).filter((x): x is string => Boolean(x)))
+    ).filter((id) => !duracionesRef.current[id] && !fallidos.has(id));
+    if (faltan.length === 0) return;
+
+    let cancelado = false;
+    let contenedor: HTMLDivElement | null = null;
+    let player: any = null;
+
+    (async () => {
+      try {
+        const YT = await cargarYT();
+        if (cancelado) return;
+
+        contenedor = document.createElement("div");
+        contenedor.style.cssText =
+          "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+        const hijo = document.createElement("div");
+        contenedor.appendChild(hijo);
+        document.body.appendChild(contenedor);
+
+        player = await new Promise<any>((resolve) => {
+          let p: any;
+          p = new YT.Player(hijo, {
+            width: "1",
+            height: "1",
+            playerVars: { playsinline: 1, controls: 0 },
+            events: { onReady: () => resolve(p) },
+          });
+        });
+
+        for (const id of faltan) {
+          if (cancelado) break;
+          const d = await leerDuracion(player, id);
+          if (cancelado) break;
+          if (d > 0) {
+            const nuevo = { ...duracionesRef.current, [id]: d };
+            duracionesRef.current = nuevo;
+            guardarCacheDuraciones(nuevo);
+            setDuraciones(nuevo);
+          } else {
+            fallidos.add(id);
+          }
+        }
+      } catch {
+        /* sin conexión o YouTube bloqueado: simplemente no se muestra la duración */
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+      try {
+        player?.destroy?.();
+      } catch {
+        /* ya estaba destruido */
+      }
+      contenedor?.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey]);
+
+  return duraciones;
+}
 
 function Playlist() {
   // El reproductor y la lista viven en el contexto global (MusicaProvider),
@@ -44,6 +196,7 @@ function Playlist() {
   } = useMusica();
 
   const navigate = useNavigate();
+  const duraciones = useDuraciones(canciones);
 
   const [mostrarForm, setMostrarForm] = useState(false);
   const [titulo, setTitulo] = useState("");
@@ -122,8 +275,14 @@ function Playlist() {
         }
         .fila-cancion { animation: fila-in 0.35s ease both; }
 
+        @keyframes duracion-carga {
+          0%, 100% { opacity: 0.25; }
+          50% { opacity: 0.6; }
+        }
+        .duracion-carga { animation: duracion-carga 1.2s ease-in-out infinite; }
+
         @media (prefers-reduced-motion: reduce) {
-          .eq i, .fila-cancion { animation: none !important; }
+          .eq i, .fila-cancion, .duracion-carga { animation: none !important; }
         }
       `}</style>
 
@@ -320,14 +479,16 @@ function Playlist() {
           </div>
         )}
 
-        {/* ---------- LISTA DE CANCIONES ---------- */}
-        <div className="bg-[#2B2145]/40 rounded-3xl border border-[#453A67]/70 overflow-hidden">
+        {/* ---------- LISTA DE CANCIONES (sin fondo propio: se ve el fondo de la página) ---------- */}
+        <div>
           {/* Cabecera de columnas */}
           {!cargando && canciones.length > 0 && (
-            <div className="hidden md:grid grid-cols-[2rem_1fr_1fr_2rem] gap-4 px-6 py-3 text-[11px] uppercase tracking-widest text-[#8A83A0] border-b border-[#453A67]/60">
-              <span className="text-center">#</span>
+            <div className="hidden md:grid grid-cols-[1fr_1fr_4rem_2rem] gap-4 px-6 py-3 text-[11px] uppercase tracking-widest text-[#8A83A0] border-b border-white/10">
               <span>Título</span>
               <span>Por qué es especial</span>
+              <span className="flex justify-end" aria-label="Duración" title="Duración">
+                <Clock size={14} />
+              </span>
               <span />
             </div>
           )}
@@ -355,40 +516,17 @@ function Playlist() {
               const actual = reproduciendoId === cancion.id;
               const portada = obtenerPortada(cancion.youtube_id);
               const reproducible = Boolean(cancion.youtube_id);
+              const duracion = cancion.youtube_id ? duraciones[cancion.youtube_id] : undefined;
 
               return (
                 <div
                   key={cancion.id}
                   onClick={() => tocarFila(cancion)}
                   style={{ animationDelay: `${Math.min(index, 10) * 40}ms` }}
-                  className={`fila-cancion group grid grid-cols-[2rem_1fr_2rem] md:grid-cols-[2rem_1fr_1fr_2rem] items-center gap-3 md:gap-4 px-3 sm:px-6 py-2.5 border-b border-[#453A67]/40 last:border-b-0 transition ${
+                  className={`fila-cancion group grid grid-cols-[1fr_3.5rem_2rem] md:grid-cols-[1fr_1fr_4rem_2rem] items-center gap-3 md:gap-4 px-3 sm:px-6 py-2.5 border-b border-white/5 last:border-b-0 transition ${
                     reproducible ? "cursor-pointer" : "cursor-default"
-                  } ${actual ? "bg-[#B388FF]/10" : "hover:bg-white/5"}`}
+                  } ${actual ? "bg-white/[0.07]" : "hover:bg-white/5"}`}
                 >
-                  {/* Número / ecualizador / play al pasar el mouse */}
-                  <div className="flex items-center justify-center text-sm text-[#8A83A0]">
-                    {actual ? (
-                      <span className={`eq ${pausado ? "pausa" : ""}`}>
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    ) : (
-                      <>
-                        <span className={reproducible ? "group-hover:hidden" : ""}>
-                          {index + 1}
-                        </span>
-                        {reproducible && (
-                          <Play
-                            size={16}
-                            fill="white"
-                            className="hidden group-hover:block text-white"
-                          />
-                        )}
-                      </>
-                    )}
-                  </div>
-
                   {/* Portada + textos */}
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-[#1E1534]">
@@ -404,6 +542,23 @@ function Playlist() {
                         <div className="w-full h-full flex items-center justify-center">
                           <Music size={18} className="text-[#8A83A0]" />
                         </div>
+                      )}
+
+                      {/* Sonando: ecualizador sobre la portada. Al pasar el mouse: play */}
+                      {actual ? (
+                        <div className="absolute inset-0 grid place-items-center bg-black/50">
+                          <span className={`eq ${pausado ? "pausa" : ""}`}>
+                            <i />
+                            <i />
+                            <i />
+                          </span>
+                        </div>
+                      ) : (
+                        reproducible && (
+                          <div className="absolute inset-0 hidden place-items-center bg-black/50 group-hover:grid">
+                            <Play size={18} fill="white" className="text-white" />
+                          </div>
+                        )
                       )}
                     </div>
                     <div className="min-w-0">
@@ -452,6 +607,21 @@ function Playlist() {
                       <span className="text-[#8A83A0]">—</span>
                     )}
                   </p>
+
+                  {/* Duración */}
+                  <span
+                    className={`text-right text-xs sm:text-sm tabular-nums ${
+                      actual ? "text-[#FF7EB6]" : "text-[#C7C7D3]"
+                    }`}
+                  >
+                    {duracion ? (
+                      formatearTiempo(duracion)
+                    ) : reproducible ? (
+                      <span className="duracion-carga text-[#8A83A0]">–:––</span>
+                    ) : (
+                      <span className="text-[#8A83A0]">—</span>
+                    )}
+                  </span>
 
                   {/* Eliminar */}
                   <button

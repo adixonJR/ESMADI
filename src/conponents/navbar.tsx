@@ -19,7 +19,7 @@ import {
   Lightbulb,
   Music2,
 } from "lucide-react";
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import supabase from "../lib/supabase.js";
 import { alternarSilencio, useSilenciado } from "../lib/Sonido.js";
@@ -47,6 +47,13 @@ const MARGEN_SUPERIOR = "max(env(safe-area-inset-top, 0px), 6px)";
 // Alto de la fila con el menú, el título y el sonido (antes 64px).
 const ALTO_FILA = 48;
 
+// Duración (ms) de la animación del panel y curva suave (frena al final).
+const DURACION_MENU = 500;
+const CURVA_MENU = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+/* Para que cada elemento del menú entre uno tras otro: style={orden(n)} */
+const orden = (n: number) => ({ "--i": n }) as CSSProperties;
+
 /* Gorrito de Santa que se pone sobre la llama cuando el efecto navideño está activo */
 function GorroSanta() {
   return (
@@ -59,6 +66,26 @@ function GorroSanta() {
       <rect x="1.5" y="14.5" width="21" height="5" rx="2.5" fill="#FFFFFF" />
       <circle cx="19.5" cy="4" r="3.2" fill="#FFFFFF" />
     </svg>
+  );
+}
+
+/* Interruptor: la bolita se desliza y el fondo cambia de color con suavidad.
+   Está FUERA de Navbar a propósito: si se define dentro, React lo recrea en cada
+   render y la animación se corta. */
+function Toggle({ activo }: { activo: boolean }) {
+  return (
+    <span
+      className={`relative block h-6 w-10 shrink-0 rounded-full transition-colors duration-300 ${
+        activo ? "bg-pink-500" : "bg-white/20"
+      }`}
+    >
+      <span
+        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ${
+          activo ? "translate-x-4" : "translate-x-0"
+        }`}
+        style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
+      />
+    </span>
   );
 }
 
@@ -77,7 +104,7 @@ function FilaIconos<T extends string | number>({
   onElegir: (id: T) => void;
 }) {
   return (
-    <div className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 text-sm text-white">
+    <div className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white">
       <span className="flex items-center gap-2">
         {icono}
         {titulo}
@@ -89,8 +116,10 @@ function FilaIconos<T extends string | number>({
             onClick={() => onElegir(o.id)}
             aria-label={o.etiqueta}
             aria-pressed={valor === o.id}
-            className={`h-9 min-w-9 px-2 rounded-lg flex items-center justify-center gap-0.5 transition active:scale-90 ${
-              valor === o.id ? "bg-pink-500 text-white" : "bg-white/10 text-white/50"
+            className={`h-9 min-w-9 px-2 rounded-lg flex items-center justify-center gap-0.5 transition-all duration-200 active:scale-90 ${
+              valor === o.id
+                ? "bg-pink-500 border border-pink-300/40 text-white"
+                : "bg-white/5 border border-white/10 text-white/50"
             }`}
           >
             {o.contenido}
@@ -150,6 +179,16 @@ function Navbar() {
       if (stopTimer.current) clearTimeout(stopTimer.current);
     };
   }, []);
+
+  // Con el menú abierto no se puede mover la página de atrás
+  useEffect(() => {
+    if (!menuAbierto) return;
+    const anterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = anterior;
+    };
+  }, [menuAbierto]);
 
   const enJuego = location.pathname.startsWith("/juegos/chispa");
 
@@ -220,16 +259,6 @@ function Navbar() {
     }
   };
 
-  const Toggle = ({ activo }: { activo: boolean }) => (
-    <span
-      className={`w-10 h-6 rounded-full flex items-center px-0.5 transition-colors shrink-0 ${
-        activo ? "bg-pink-500 justify-end" : "bg-white/20 justify-start"
-      }`}
-    >
-      <span className="w-5 h-5 rounded-full bg-white" />
-    </span>
-  );
-
   return (
     <>
       <header
@@ -276,6 +305,44 @@ function Navbar() {
           }
         `}</style>
 
+        {/* Animaciones del menú lateral */}
+        <style>{`
+          /* Cada elemento entra deslizándose desde la izquierda, uno tras otro */
+          @keyframes menuItemIn {
+            from { opacity: 0; transform: translateX(-18px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+          .menu-abierto .menu-item {
+            animation: menuItemIn 450ms ${CURVA_MENU} backwards;
+            animation-delay: calc(var(--i, 0) * 35ms + 100ms);
+          }
+
+          /* El título y la X del encabezado */
+          @keyframes menuHeaderIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          @keyframes menuXIn {
+            from { opacity: 0; transform: rotate(-90deg) scale(0.5); }
+            to { opacity: 1; transform: rotate(0) scale(1); }
+          }
+          .menu-abierto .menu-titulo {
+            animation: menuHeaderIn 400ms ${CURVA_MENU} 120ms backwards;
+          }
+          .menu-abierto .menu-cerrar {
+            animation: menuXIn 450ms ${CURVA_MENU} 150ms backwards;
+          }
+
+          /* Quien prefiere menos movimiento solo ve un fundido */
+          @media (prefers-reduced-motion: reduce) {
+            .menu-abierto .menu-item,
+            .menu-abierto .menu-titulo,
+            .menu-abierto .menu-cerrar {
+              animation: none;
+            }
+          }
+        `}</style>
+
         <div
           className="w-full max-w-[560px] px-4 flex items-center justify-between"
           style={{ height: ALTO_FILA }}
@@ -287,7 +354,7 @@ function Navbar() {
           ) : (
             <button
               onClick={() => setMenuAbierto(true)}
-              className="p-2 -ml-2"
+              className="p-2 -ml-2 transition active:scale-90"
               aria-label="Abrir menú de configuración"
             >
               <Menu size={22} />
@@ -326,34 +393,45 @@ function Navbar() {
         {efectoNavidad && <LucesNavidad />}
       </header>
 
-      {/* Overlay */}
+      {/* Overlay: se funde suavemente */}
       <div
         onClick={() => setMenuAbierto(false)}
-        className={`fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${
+        className={`fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm transition-opacity ${
           menuAbierto ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}
+        style={{
+          transitionDuration: `${DURACION_MENU}ms`,
+          transitionTimingFunction: "ease-out",
+        }}
       />
 
       {/* Panel de configuración */}
       <aside
-        className={`fixed top-0 left-0 bottom-0 z-[70] w-80 max-w-[85%] bg-[#1a0f2e] border-r border-white/10 shadow-2xl transition-transform duration-300 ease-in-out overflow-y-auto ${
-          menuAbierto ? "translate-x-0" : "-translate-x-full"
+        aria-hidden={!menuAbierto}
+        className={`fixed top-0 left-0 bottom-0 z-[70] w-80 max-w-[85%] bg-[#1a0f2e] border border-l-0 border-white/10 rounded-r-3xl overflow-y-auto overscroll-contain transition-[transform,box-shadow] will-change-transform ${
+          menuAbierto
+            ? "menu-abierto translate-x-0 shadow-[8px_0_40px_rgba(0,0,0,0.5)]"
+            : "-translate-x-full shadow-none"
         }`}
+        style={{
+          transitionDuration: `${DURACION_MENU}ms`,
+          transitionTimingFunction: CURVA_MENU,
+        }}
       >
         <div
-          className="sticky top-0 flex items-center justify-between px-4 border-b border-white/10 bg-[#1a0f2e]"
+          className="sticky top-0 z-10 flex items-center justify-between px-4 border-b border-white/10 bg-[#1a0f2e]"
           style={{
             paddingTop: MARGEN_SUPERIOR,
             height: `calc(${MARGEN_SUPERIOR} + ${ALTO_FILA}px)`,
           }}
         >
-          <div className="flex items-center gap-2">
+          <div className="menu-titulo flex items-center gap-2">
             <Settings size={18} className="text-pink-400" />
             <span className="font-bold text-white">Configuración</span>
           </div>
           <button
             onClick={() => setMenuAbierto(false)}
-            className="p-2 -mr-2"
+            className="menu-cerrar p-2 -mr-2 transition active:scale-90"
             aria-label="Cerrar menú"
           >
             <X size={20} />
@@ -363,13 +441,17 @@ function Navbar() {
         <div className="p-4 flex flex-col gap-6 pb-8">
           {/* Preferencias */}
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-white/40 px-1">
+            <span
+              className="menu-item text-xs font-semibold uppercase tracking-wide text-white/40 px-1"
+              style={orden(0)}
+            >
               Preferencias
             </span>
 
             <button
               onClick={handleSonido}
-              className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+              style={orden(1)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
             >
               <span className="flex items-center gap-2">
                 {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
@@ -380,7 +462,8 @@ function Navbar() {
 
             <button
               onClick={handleVibracion}
-              className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+              style={orden(2)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
             >
               <span className="flex items-center gap-2">
                 <Vibrate size={18} />
@@ -391,7 +474,8 @@ function Navbar() {
 
             <button
               onClick={handleNotificaciones}
-              className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+              style={orden(3)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
             >
               <span className="flex items-center gap-2">
                 {notificaciones ? <Bell size={18} /> : <BellOff size={18} />}
@@ -402,7 +486,8 @@ function Navbar() {
 
             <button
               onClick={handleEfectoNavidad}
-              className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+              style={orden(4)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
             >
               <span className="flex items-center gap-2">
                 <Snowflake size={18} />
@@ -412,10 +497,10 @@ function Navbar() {
             </button>
 
             {efectoNavidad && (
-              <>
+              <div className="menu-item flex flex-col gap-2" style={orden(5)}>
                 <button
                   onClick={handleModoLuces}
-                  className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+                  className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
                 >
                   <span className="flex items-center gap-2">
                     <Lightbulb size={18} />
@@ -486,10 +571,13 @@ function Navbar() {
                     },
                   ]}
                 />
-              </>
+              </div>
             )}
 
-            <button className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white">
+            <button
+              style={orden(6)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
+            >
               <span className="flex items-center gap-2">
                 <Moon size={18} />
                 Tema
@@ -500,7 +588,10 @@ function Navbar() {
               </span>
             </button>
 
-            <button className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white">
+            <button
+              style={orden(7)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
+            >
               <span className="flex items-center gap-2">
                 <Globe size={18} />
                 Idioma
@@ -514,7 +605,10 @@ function Navbar() {
 
           {/* Cuenta */}
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-white/40 px-1">
+            <span
+              className="menu-item text-xs font-semibold uppercase tracking-wide text-white/40 px-1"
+              style={orden(8)}
+            >
               Cuenta
             </span>
 
@@ -523,7 +617,8 @@ function Navbar() {
                 setMenuAbierto(false);
                 navigate("/perfil");
               }}
-              className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white"
+              style={orden(9)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
             >
               <span className="flex items-center gap-2">
                 <UserCog size={18} />
@@ -535,11 +630,17 @@ function Navbar() {
 
           {/* Soporte */}
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-white/40 px-1">
+            <span
+              className="menu-item text-xs font-semibold uppercase tracking-wide text-white/40 px-1"
+              style={orden(10)}
+            >
               Soporte
             </span>
 
-            <button className="flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm text-white">
+            <button
+              style={orden(11)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition text-sm text-white"
+            >
               <span className="flex items-center gap-2">
                 <HelpCircle size={18} />
                 Ayuda
@@ -550,7 +651,8 @@ function Navbar() {
             <button
               onClick={handleCerrarSesion}
               disabled={cerrandoSesion}
-              className="flex items-center justify-between px-3 py-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 transition text-sm text-red-400 disabled:opacity-60"
+              style={orden(12)}
+              className="menu-item flex items-center justify-between px-3 py-3 rounded-xl bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/30 transition text-sm text-red-400 disabled:opacity-60"
             >
               <span className="flex items-center gap-2">
                 <LogOut size={18} />
